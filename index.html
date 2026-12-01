@@ -425,41 +425,75 @@ V.orcamento=()=>{const c=calc();const u=ui("orcamento");const c25=[{k:"q25",l:"Q
  {k:"q26",l:"Qtd 26",t:"ref"},{k:"v26",l:"Vlr un 26",t:"ref",money:1},{k:"_t26",l:"Total 2026",calc:r=>orcRow(r,c).t,fmt:brl},
  {k:"status",l:"Status",t:"status",opts:["A orçar","Orçado","Aprovado","Pedido feito","Pago"]},{k:"resp",l:"Responsável"},{k:"obs",l:"Obs",t:"long"}];
  const t=totals();
- return phead("Orçamento 2026",'Custos com orçamento recebido. Toque num grupo para filtrar e use "Comparar com 2025" para ver os valores da 1ª Convenção.','<button class="btn" onclick="printOrc()">🖨️ Imprimir</button>')+
+ return phead("Orçamento 2026",'Custos com orçamento recebido. Toque num grupo para filtrar e use "Comparar com 2025" para ver os valores da 1ª Convenção.',expBtns('orc'))+
  `<div class="grid g4 mb">${kpi("Total 2025 (realizado)",brl(t.d25),"1ª Convenção","","📁")}${kpi("Total 2026",brl(t.d26),"","red","💸")}${kpi("Custo / presente",brl(t.d26/(S.premissas.estimados||1)),`2025: ${brl(t.d25/134)}`,"","👤")}${kpi("Pagos",`${S.orcamento.filter(r=>r.status==="Pago").length}/${S.orcamento.length}`,"","","✅")}</div>
  ${orcGroups(u)}
  ${chipsBar("orcamento",[["","Todos",S.orcamento.length],...["A orçar","Orçado","Aprovado","Pedido feito","Pago"].map(x=>[x,x,S.orcamento.filter(r=>r.status===x).length]).filter(x=>x[2])],true,`<button class="${u.y25?"on":""}" data-y25 style="all:unset;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px dashed #c9cdda;font-size:12.5px;font-weight:600;color:var(--ink2)">${u.y25?"Ocultar":"Comparar com"} 2025</button>`)}
  ${(()=>{const rows=S.orcamento.filter(r=>(!u.f||r.status===u.f)&&(!u.g||catOf(r)===u.g)&&matchQ(r,u.q));const tot=rows.reduce((a,r)=>a+orcRow(r,CALC).t,0);return table("orcamento",rows,cols,{foot:{_t25:brl(rows.reduce((a,r)=>a+orcRow(r,CALC).t25,0)),_t26:brl(tot)}})})()}`};
 function printHead(t,sub){const p=S.premissas;return `<div class="ph"><div><span class="m">AD</span><h1>${t}</h1><div style="color:#666">${sub}</div></div><div style="text-align:right;font-size:11px">2ª Convenção da Rede de Postos AD<br><b>${dfmt(p.data)}</b> · ${p.estimados} pessoas previstas<br><span style="color:#666">impresso em ${new Date().toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</span></div></div>`}
 function doPrint(html){$("#printarea").innerHTML=`<div class="pa">${html}</div>`;document.body.classList.add("printing");const end=()=>{document.body.classList.remove("printing");window.removeEventListener("afterprint",end)};window.addEventListener("afterprint",end);setTimeout(()=>{window.print();setTimeout(end,1500)},60)}
-function printOrc(){const c=calc(),u=ui("orcamento"),t=totals();
+function printOrc(mode){const c=calc(),u=ui("orcamento"),t=totals();
  const rows=S.orcamento.filter(r=>(!u.f||r.status===u.f)&&(!u.g||catOf(r)===u.g)&&matchQ(r,u.q)).map(r=>({...r,_o:orcRow(r,c)}));
  const g={};rows.forEach(r=>{const k=catOf(r);(g[k]=g[k]||[]).push(r)});const ks=Object.keys(g).sort((a,b)=>g[b].reduce((x,r)=>x+r._o.t,0)-g[a].reduce((x,r)=>x+r._o.t,0));
  const tot=rows.reduce((a,r)=>a+r._o.t,0);const filt=[u.g,u.f,u.q&&`busca "${u.q}"`].filter(Boolean).join(" · ");
  const pot=Math.max(t.meta,t.conf);
- doPrint(printHead("Orçamento — custos do evento",filt?`Filtro: ${esc(filt)}`:`${rows.length} itens`)+
+emit(mode,"Orcamento",printHead("Orçamento — custos do evento",filt?`Filtro: ${esc(filt)}`:`${rows.length} itens`)+
  `<div class="kp"><div><span>Total ${filt?"filtrado":"do orçamento"}</span><b>${brl(tot)}</b></div><div><span>Custo por pessoa</span><b>${brl(tot/(S.premissas.estimados||1))}</b></div><div><span>Receita confirmada</span><b>${brl(t.conf)}</b></div><div><span>Saldo (confirmado)</span><b>${brl(t.conf-t.d26)}</b></div></div>
  <table><thead><tr><th>Item</th><th>Fornecedor</th><th class="n">Qtd</th><th class="n">Vlr un.</th><th class="n">Total</th><th>Status</th><th>Obs</th></tr></thead><tbody>
  ${ks.map(k=>`<tr class="g"><td colspan="4">${esc(k)}</td><td class="n">${brl(g[k].reduce((x,r)=>x+r._o.t,0))}</td><td colspan="2"></td></tr>`+g[k].map(r=>`<tr><td><b>${esc(r.item)}</b></td><td>${esc(r.forn||"")}</td><td class="n">${r._o.q}</td><td class="n">${brl(r._o.v)}</td><td class="n"><b>${r._o.t?brl(r._o.t):"incluso"}</b></td><td>${esc(r.status||"")}</td><td class="ob">${esc(r.obs||"")}</td></tr>`).join("")).join("")}
  <tr class="t"><td colspan="4">TOTAL</td><td class="n">${brl(tot)}</td><td colspan="2"></td></tr></tbody></table>
  <div class="ft">Cestas de Natal pagas à parte pela AD Gestão, fora deste orçamento. Receita potencial: ${brl(pot)}.</div>`)}
-function printRec(){const u=ui("receitas"),t=totals();
+function printRec(mode){const u=ui("receitas"),t=totals();
  const rows=S.receitas.filter(r=>(!u.f||r.status===u.f)&&matchQ(r,u.q)).sort((a,b)=>(Number(b.conf)||0)-(Number(a.conf)||0)||(Number(b.meta)||0)-(Number(a.meta)||0));
  const sm=k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0);const meta=sm("meta"),conf=sm("conf"),pot=rows.reduce((a,r)=>a+Math.max(Number(r.meta)||0,Number(r.conf)||0),0);
  const filt=[u.f,u.q&&`busca "${u.q}"`].filter(Boolean).join(" · ");
- doPrint(printHead("Receitas — patrocínios e bonificações",filt?`Filtro: ${esc(filt)}`:`${rows.length} parceiros`)+
+emit(mode,"Receitas",printHead("Receitas — patrocínios e bonificações",filt?`Filtro: ${esc(filt)}`:`${rows.length} parceiros`)+
  `<div class="kp"><div><span>Receita confirmada</span><b>${brl(conf)}</b></div><div><span>Receita potencial</span><b>${brl(pot)}</b></div><div><span>A confirmar</span><b>${brl(pot-conf)}</b></div><div><span>Custo do evento</span><b>${brl(t.d26)}</b></div></div>
  <table><thead><tr><th>Parceiro</th><th>Tipo</th><th class="n">Potencial</th><th class="n">Confirmado</th><th>Status</th><th>Contato por</th><th>Obs</th></tr></thead><tbody>
  ${rows.map(r=>`<tr><td><b>${esc(r.forn)}</b></td><td>${esc(r.tipo||"")}</td><td class="n">${brl(Math.max(Number(r.meta)||0,Number(r.conf)||0))}</td><td class="n"><b>${Number(r.conf)?brl(r.conf):"—"}</b></td><td>${esc(r.status||"")}</td><td>${esc(r.resp||"")}</td><td class="ob">${esc(r.obs||"")}</td></tr>`).join("")}
  <tr class="t"><td colspan="2">TOTAL</td><td class="n">${brl(pot)}</td><td class="n">${brl(conf)}</td><td colspan="3"></td></tr></tbody></table>
  <div class="ft">Saldo com receitas confirmadas: ${brl(t.conf-t.d26)} · com o potencial: ${brl(Math.max(t.meta,t.conf)-t.d26)}.</div>`)}
 
+function loadLib(src,test){return new Promise((ok,no)=>{if(test())return ok();const sc=document.createElement("script");sc.src=src;sc.onload=()=>test()?ok():no(new Error("biblioteca não carregou"));sc.onerror=()=>no(new Error("sem internet para baixar a biblioteca"));document.head.appendChild(sc)})}
+const fname=(n,ext)=>`Convencao_AD_${n}_${new Date().toISOString().slice(0,10)}.${ext}`;
+function emit(mode,name,html){if(mode==="pdf")return toPDF(html,name);doPrint(html)}
+async function toPDF(html,name){toast("Gerando PDF…");
+ try{await loadLib("https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js",()=>window.html2pdf);
+  window.scrollTo(0,0);const ov=document.createElement("div");ov.style.cssText="position:absolute;left:0;top:0;width:100%;min-height:100vh;background:#fff;z-index:9999";const el=document.createElement("div");el.className="pa";el.style.cssText="width:700px;background:#fff;padding:0;margin:0";el.innerHTML=html;ov.appendChild(el);document.body.appendChild(ov);
+  el.querySelectorAll("tr").forEach(tr=>tr.style.breakInside="avoid");
+  await html2pdf().set({margin:[10,10,12,10],filename:fname(name,"pdf"),image:{type:"jpeg",quality:.96},html2canvas:{scale:2,backgroundColor:"#ffffff",scrollX:0,scrollY:0},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},pagebreak:{mode:["css","legacy"],avoid:"tr"}}).from(el).save();
+  ov.remove();toast("PDF baixado ✓")}catch(e){document.querySelectorAll("body>div[style*='z-index:9999']").forEach(x=>x.remove());toast("Não foi possível gerar o PDF: "+(e.message||e)+". Use Imprimir → Salvar como PDF.")}}
+async function toXLSX(kind){toast("Gerando Excel…");
+ try{await loadLib("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js",()=>window.XLSX);
+  const X=window.XLSX,p=S.premissas,t=totals(),M='"R$" #,##0.00';let aoa,cols,money,name,nrow;
+  const head=[["2ª Convenção da Rede de Postos AD — "+dfmt(p.data)+" — "+p.estimados+" pessoas previstas"],["Exportado em "+new Date().toLocaleString("pt-BR")],[]];
+  if(kind==="orc"){const c=calc(),u=ui("orcamento");name="Orcamento";
+   const rows=S.orcamento.filter(r=>(!u.f||r.status===u.f)&&(!u.g||catOf(r)===u.g)&&matchQ(r,u.q)).map(r=>({r,o:orcRow(r,c),g:catOf(r)})).sort((a,b)=>a.g.localeCompare(b.g)||b.o.t-a.o.t);
+   const H=["Grupo","Item","Fornecedor","Qtd","Valor unitário","Total","Status","Responsável","Obs"];const s0=head.length+2;
+   aoa=[...head,["ORÇAMENTO — CUSTOS DO EVENTO"],H,...rows.map((x,i)=>[x.g,x.r.item,x.r.forn||"",x.o.q,x.o.v,{f:`D${s0+i+1}*E${s0+i+1}`,v:x.o.t},x.r.status||"",x.r.resp||"",x.r.obs||""])];
+   nrow=aoa.length;aoa.push(["TOTAL","","","","",{f:`SUM(F${s0+1}:F${nrow})`,v:rows.reduce((a,x)=>a+x.o.t,0)}]);
+   aoa.push([],["Custo por pessoa","","","","",{f:`F${nrow+1}/${p.estimados||1}`,v:t.d26/(p.estimados||1)}],["Receita confirmada","","","","",t.conf],["Saldo (confirmado)","","","","",{f:`F${nrow+4}-F${nrow+1}`,v:t.conf-t.d26}]);
+   cols=[18,44,26,7,15,15,13,16,60];money=[4,5]}
+  else{const u=ui("receitas");name="Receitas";
+   const rows=S.receitas.filter(r=>(!u.f||r.status===u.f)&&matchQ(r,u.q)).sort((a,b)=>(Number(b.conf)||0)-(Number(a.conf)||0)||(Number(b.meta)||0)-(Number(a.meta)||0));
+   const H=["Parceiro","Tipo","Potencial","Confirmado","A confirmar","Status","Contato por","Obs"];const s0=head.length+2;
+   aoa=[...head,["RECEITAS — PATROCÍNIOS E BONIFICAÇÕES"],H,...rows.map((r,i)=>{const pt=Math.max(Number(r.meta)||0,Number(r.conf)||0),cf=Number(r.conf)||0;return [r.forn,r.tipo||"",pt,cf,{f:`C${s0+i+1}-D${s0+i+1}`,v:pt-cf},r.status||"",r.resp||"",r.obs||""]})];
+   nrow=aoa.length;aoa.push(["TOTAL","",{f:`SUM(C${s0+1}:C${nrow})`},{f:`SUM(D${s0+1}:D${nrow})`},{f:`SUM(E${s0+1}:E${nrow})`}]);
+   aoa.push([],["Custo do evento","",t.d26],["Saldo (confirmado)","",{f:`D${nrow+1}-C${nrow+3}`,v:t.conf-t.d26}]);
+   cols=[34,14,15,15,15,15,20,60];money=[2,3,4]}
+  const ws=X.utils.aoa_to_sheet(aoa);ws["!cols"]=cols.map(w=>({wch:w}));
+  const rg=X.utils.decode_range(ws["!ref"]);for(let R=head.length+2;R<=rg.e.r;R++)for(const C of money){const a=X.utils.encode_cell({r:R,c:C});if(ws[a]&&(ws[a].t==="n"||ws[a].f)){ws[a].z=M;if(!ws[a].t)ws[a].t="n"}}
+  ws["!autofilter"]={ref:X.utils.encode_range({s:{r:head.length+1,c:0},e:{r:nrow-1,c:cols.length-1}})};
+  const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,name);X.writeFile(wb,fname(name,"xlsx"));toast("Excel baixado ✓")}
+ catch(e){toast("Não foi possível gerar o Excel: "+(e.message||e))}}
+const expBtns=k=>`<button class="btn" onclick="${k==="orc"?"printOrc":"printRec"}()">🖨️ Imprimir</button><button class="btn" onclick="${k==="orc"?"printOrc":"printRec"}('pdf')">📄 PDF</button><button class="btn" onclick="toXLSX('${k}')">📊 Excel</button>`;
+
 function orcGroups(u){const c=CALC;const g={};S.orcamento.forEach(r=>{const k=catOf(r);g[k]=(g[k]||0)+orcRow(r,c).t});const ks=Object.keys(g).sort((a,b)=>g[b]-g[a]);const mx=Math.max(...ks.map(k=>g[k]),1);
  return `<div class="card mb grpbars"><h3>Custos por grupo <span class="muted" style="text-transform:none;font-weight:500;letter-spacing:0">· toque para filtrar</span></h3>${ks.map(k=>`<div class="gb ${u.g===k?"on":""}" data-grp="${esc(k)}"><span>${esc(k)}</span><div class="bar"><i style="width:${g[k]/mx*100}%"></i></div><b>${brl(g[k])}</b></div>`).join("")}${u.g?`<div class="mt"><button class="btn s" data-grp="">Limpar filtro: ${esc(u.g)}</button></div>`:""}</div>`}
 
 V.receitas=()=>{const cols=[{k:"forn",l:"Fornecedor / parceiro",b:1},{k:"tipo",l:"Tipo",t:"sel",opts:["Cashback","Patrocínio","Bonificação","Outro"]},...(ui("receitas").y25||editing==="receitas"?[{k:"como",l:"Como entrou em 2025",t:"long"},{k:"v25",l:"2025",t:"money"}]:[]),{k:"meta",l:"Meta 2026",t:"money"},{k:"conf",l:"Confirmado",t:"money"},{k:"_p",l:"Progresso",t:"prog"},{k:"status",l:"Status",t:"status",opts:["A contatar","Em negociação","Confirmado","Recebido"]},{k:"resp",l:"Contato por"},{k:"notas",l:"Notas / comprovantes",t:"long"},{k:"obs",l:"Obs",t:"long"}];
  const t=totals();
- return phead("Receitas","Patrocínios, bonificações e cashback. Toque num status para filtrar.",'<button class="btn" onclick="printRec()">🖨️ Imprimir</button>')+
+ return phead("Receitas","Patrocínios, bonificações e cashback. Toque num status para filtrar.",expBtns('rec'))+
  `<div class="grid g4 mb">${kpi("2025",brl(t.r25),"","","📁")}${kpi("Meta 2026",brl(t.meta),"","","🎯")}${kpi("Confirmado",brl(t.conf),`${t.meta?Math.round(t.conf/t.meta*100):0}% da meta`,"ok","🤝")}${kpi("Saldo vs despesa",brl(t.conf-t.d26),"",t.conf-t.d26>=0?"ok":"red","⚖️")}</div>
  ${(()=>{const u=ui("receitas");const st=["A contatar","Em negociação","Confirmado","Recebido"];const rows=S.receitas.filter(r=>(!u.f||r.status===u.f)&&matchQ(r,u.q)).sort((a,b)=>(Number(b.conf)||0)-(Number(a.conf)||0)||(Number(b.meta)||0)-(Number(a.meta)||0));
   return chipsBar("receitas",[["","Todas",S.receitas.length],...st.map(x=>[x,x,S.receitas.filter(r=>r.status===x).length]).filter(x=>x[2])],true,`<button class="${u.y25?"on":""}" data-y25r style="all:unset;cursor:pointer;padding:7px 12px;border-radius:999px;border:1px dashed #c9cdda;font-size:12.5px;font-weight:600;color:var(--ink2)">${u.y25?"Ocultar":"Comparar com"} 2025</button>`)+
