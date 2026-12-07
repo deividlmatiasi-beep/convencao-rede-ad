@@ -7,7 +7,7 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#0f1220">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" onerror="var s=document.createElement('script');s.src='https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.min.js';document.head.appendChild(s)"></script>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#f3f4f8;--card:#fff;--ink:#121420;--ink2:#3b3f4e;--mut:#737889;--line:#e6e8ef;--red:#c8102e;--red2:#8f0a20;--ok:#0f8a52;--warn:#c27a12;--blue:#2457c5;--nav:#0f1220;--nav2:#191d30;--r:18px;--sh:0 1px 2px rgba(18,20,32,.05),0 8px 24px -12px rgba(18,20,32,.18)}
@@ -154,6 +154,12 @@ tr.late td:first-child{box-shadow:inset 3px 0 0 var(--red)}
 .pa td.n,.pa th.n{text-align:right;white-space:nowrap}.pa tr.g td{background:#fafafa;font-weight:800;font-size:11.5px}.pa tr.t td{font-weight:800;border-top:2px solid #111;border-bottom:0}.pa .ob{color:#666;font-size:10px}
 .pa .ft{margin-top:12px;font-size:10px;color:#666}
 @media print{body.printing,html:has(body.printing){background:#fff!important}body.printing .app,body.printing .bnav,body.printing .sheet,body.printing .modal,body.printing .toast{display:none!important}body.printing #printarea{display:block}}
+/* barra de conexão */
+#netbar{display:none;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;margin:16px 28px 0;font-size:13px;font-weight:600}
+#netbar.load{display:flex;background:#eef2ff;color:#33408a;border:1px solid #d6ddff}
+#netbar.err{display:flex;background:#fff1f2;color:#9f1239;border:1px solid #fecdd3}
+@media(max-width:900px){#netbar{margin:12px 14px 0}}
+#netbar button{all:unset;cursor:pointer;background:#9f1239;color:#fff;border-radius:9px;padding:6px 11px;font-size:12.5px}
 /* relatório executivo */
 .app>div{min-width:0}.rep td{overflow-wrap:anywhere}
 .rep{min-width:0;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:18px;padding:28px 30px;box-shadow:var(--sh);max-width:980px;margin:0 auto}
@@ -183,11 +189,11 @@ tr.late td:first-child{box-shadow:inset 3px 0 0 var(--red)}
   <div class="logo"><div class="m">AD</div><div><b>Convenção 2026</b><small>Rede de Postos AD · 2ª edição</small></div></div>
   <button class="add" data-qa>＋ Adicionar</button>
   <nav class="nav" id="nav"></nav>
-  <div class="foot"><span class="chip" id="conn"><i></i>conectando…</span><div id="who" style="margin-top:10px"></div><div class="version">Painel v2.0</div></div>
+  <div class="foot"><span class="chip" id="conn"><i></i>conectando…</span><div id="who" style="margin-top:10px"></div><div class="version">Painel v2.1</div></div>
  </aside>
  <div>
   <div class="topbar"><div class="logo"><div class="m">AD</div><div><b style="font:700 14px Manrope">Convenção 2026</b><small style="display:block;color:#c7cad3;font-size:11px" id="tsub"></small></div></div><span class="chip" id="conn2"><i></i></span></div>
-  <main class="content" id="main"></main>
+  <div id="netbar"></div><main class="content" id="main"></main>
  </div>
 </div>
 <div class="bnav" id="bnav"></div>
@@ -734,20 +740,33 @@ const fmtTS=s=>{try{return new Date(s).toLocaleString("pt-BR",{dateStyle:"short"
 async function loadPlan(){ const r=await sb.from("conv_plan").select("key,data"); if(r.error) throw r.error; for(const row of r.data){ if(DOCS.includes(row.key)) applyDoc(row.key,row.data); } }
 async function loadDocs(){ const r=await sb.from("conv_docs").select("*").order("created_at",{ascending:false}); if(r.error){console.warn(r.error);return} FILES=r.data.map(d=>({...d,when:fmtTS(d.created_at),by:d.autor})); if(!editing)render(); }
 async function loadLog(){ const r=await sb.from("conv_log").select("*").order("created_at",{ascending:false}).limit(200); if(r.error){console.warn(r.error);return} S.log=r.data.map(l=>({when:fmtTS(l.created_at),sec:l.sec,msg:l.msg,autor:l.autor})); if(!editing&&(cur==="log"||cur==="resumo"))render(); }
-(async()=>{
-  render(); renderWho();
-  try{
-    if(!window.supabase) throw new Error("biblioteca não carregou");
-    sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
-    await loadPlan(); await loadDocs(); await loadLog();
-    setConn("on","conectado"); render();
-    sb.channel("conv").on("postgres_changes",{event:"*",schema:"public",table:"conv_plan"},p=>{ const row=p.new; if(!row||!row.key||editing)return; applyDoc(row.key,row.data); render(); })
-      .on("postgres_changes",{event:"*",schema:"public",table:"conv_docs"},()=>loadDocs())
-      .on("postgres_changes",{event:"*",schema:"public",table:"conv_log"},()=>loadLog())
-      .subscribe();
-    setInterval(async()=>{ if(editing)return; try{ await loadPlan(); await loadDocs(); render(); }catch(_){} },60000);
-  }catch(e){ console.error(e); sb=null; setConn("err","sem conexão"); render(); }
-})();
+const CACHE_K="conv_cache_v1";
+function saveCache(){try{const o={};for(const k of DOCS){if(k==="presenca")continue;const v=k==="cronograma"?S.cronograma:(k==="premissas"||k==="trofeus_cfg")?S[k]:{rows:S[k]};o[k]=v}localStorage.setItem(CACHE_K,JSON.stringify({t:Date.now(),d:o}))}catch(_){}}
+function loadCache(){try{const c=JSON.parse(localStorage.getItem(CACHE_K)||"null");if(!c||!c.d)return null;for(const k in c.d)applyDoc(k,c.d[k]);return c.t}catch(_){return null}}
+function netbar(state,msg){const el=$("#netbar");if(!el)return;el.className=state||"";el.innerHTML=state==="err"?`⚠️ <span style="flex:1">${msg}</span><button onclick="connect()">Tentar de novo</button>`:state==="load"?`⏳ <span>${msg}</span>`:""}
+async function restLoad(){const h={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY};const r=await fetch(SB_URL+"/rest/v1/conv_plan?select=key,data",{headers:h,cache:"no-store"});if(!r.ok)throw new Error("HTTP "+r.status);for(const row of await r.json()){if(DOCS.includes(row.key))applyDoc(row.key,row.data)}
+ try{const l=await fetch(SB_URL+"/rest/v1/conv_log?select=*&order=created_at.desc&limit=200",{headers:h});if(l.ok)S.log=(await l.json()).map(x=>({when:fmtTS(x.created_at),sec:x.sec,msg:x.msg,autor:x.autor}))}catch(_){}}
+let retryT=null,live=false;
+async function connect(){clearTimeout(retryT);setConn("","conectando…");if(!live)netbar("load","Carregando os dados atualizados…");
+ try{
+  for(let i=0;i<40&&!window.supabase;i++)await new Promise(r=>setTimeout(r,200));
+  if(!window.supabase){await restLoad();saveCache();canWrite=false;setConn("err","somente leitura");netbar("err","Conectado só para leitura (a biblioteca de edição não carregou nesta rede). Os números estão atualizados, mas não dá para editar agora.");render();return}
+  sb=sb||window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:false}});
+  await loadPlan(); await loadDocs(); await loadLog(); saveCache();
+  canWrite=true;setConn("on","conectado");netbar("");render();
+  if(!live){live=true;
+   sb.channel("conv").on("postgres_changes",{event:"*",schema:"public",table:"conv_plan"},p=>{ const row=p.new; if(!row||!row.key||editing)return; applyDoc(row.key,row.data); saveCache(); render(); })
+    .on("postgres_changes",{event:"*",schema:"public",table:"conv_docs"},()=>loadDocs())
+    .on("postgres_changes",{event:"*",schema:"public",table:"conv_log"},()=>loadLog())
+    .subscribe();
+   setInterval(async()=>{ if(editing)return; try{ await loadPlan(); await loadDocs(); saveCache(); setConn("on","conectado"); netbar(""); render(); }catch(_){ setConn("err","sem conexão"); netbar("err","Conexão perdida. Mostrando os últimos dados carregados — tentando de novo…"); } },60000);
+  }
+ }catch(e){ console.error(e); setConn("err","sem conexão");
+  netbar("err",CACHED_AT?`Sem conexão com o banco de dados. Mostrando os dados salvos neste aparelho em ${fmtTS(CACHED_AT)} — podem estar desatualizados.`:"Sem conexão com o banco de dados. Os números abaixo são dados antigos de exemplo e NÃO estão atualizados.");
+  render(); retryT=setTimeout(connect,20000); }
+}
+const CACHED_AT=loadCache();
+(async()=>{ render(); renderWho(); connect(); })();
 </script>
 </body>
 </html>
