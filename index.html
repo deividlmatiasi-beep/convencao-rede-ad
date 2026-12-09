@@ -569,7 +569,7 @@ V.brindes=()=>{const cols=[{k:"forn",l:"Fornecedor",b:1},{k:"contato",l:"Contato
 V.log=()=>phead("Histórico de alterações","Cada salvamento (no painel ou pelo chat) fica registrado, com o nome de quem fez.")+`<div class="card">${(S.log||[]).map(l=>`<div class="row"><div><b>${esc(l.when)}</b> · <span class="tag b">${esc(l.sec)}</span> ${l.autor?`<b>${esc(l.autor)}</b> — `:""}${esc(l.msg||"")}</div></div>`).join("")||'<span class="muted">Nenhuma alteração registrada.</span>'}</div>`;
 
 /* ---------- documents ---------- */
-const CATS=["Orçamento","Arte / Design","Contrato / Proposta","Foto","Lista","Outro"];
+const CATS=["Orçamento","Arte / Design","Contrato / Proposta","Foto","Lista","Referência 2025","Outro"];
 const isImg=f=>/^image\//.test(f.ct||"");
 const who=n=>n?`<b>${esc(n)}</b> ·`:"";
 const docRow=f=>`<div class="row"><div><b>${esc(f.nome)}</b> <span class="tag ${f.cat==="Orçamento"?"b":"m"}">${esc(f.cat)}</span><br><span class="muted small">${esc(f.forn||"")}${f.valor?" · "+brl(f.valor):""} · ${esc(f.when||"")}</span></div><div><a class="btn" style="padding:6px 10px" href="${esc(f.url)}" target="_blank">Abrir</a></div></div>`;
